@@ -15,6 +15,8 @@
         <reference typeCode="REFR"><externalDocument classCode="DOC" moodCode="EVN"><text>CMS122v14</text></externalDocument></reference></organizer></entry>
       <entry><organizer classCode="CLUSTER" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.24.3.98"/>
         <reference typeCode="REFR"><externalDocument classCode="DOC" moodCode="EVN"><text>CMS165v14</text></externalDocument></reference></organizer></entry>
+      <entry><organizer classCode="CLUSTER" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.24.3.98"/>
+        <reference typeCode="REFR"><externalDocument classCode="DOC" moodCode="EVN"><text>CMS130v14</text></externalDocument></reference></organizer></entry>
     </section></component>
     <component><section><templateId root="2.16.840.1.113883.10.20.17.2.1"/><title>Reporting Parameters</title>
       <entry><act classCode="ACT" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.17.3.8"/>
@@ -29,6 +31,8 @@
       <entry><observation classCode="OBS" moodCode="EVN"><code code="29308-4" codeSystem="2.16.840.1.113883.6.1" displayName="Diagnosis"/>
         <effectiveTime><low value="20190101"/></effectiveTime>
         <value xsi:type="CD" code="I10" codeSystem="2.16.840.1.113883.6.90" displayName="Essential (primary) hypertension"/></observation></entry>
+      <entry><procedure classCode="PROC" moodCode="EVN"><code code="45378" codeSystem="2.16.840.1.113883.6.12" displayName="Colonoscopy, diagnostic"/>
+        <effectiveTime value="20190812"/></procedure></entry>
       <entry><observation classCode="OBS" moodCode="EVN"><code code="4548-4" codeSystem="2.16.840.1.113883.6.1" displayName="Hemoglobin A1c"/>
         <effectiveTime value="20260402"/><value xsi:type="PQ" value="7.1" unit="%"/></observation></entry>
       <entry><organizer classCode="CLUSTER" moodCode="EVN"><effectiveTime value="20260402"/>

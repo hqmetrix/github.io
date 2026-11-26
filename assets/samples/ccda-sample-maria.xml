@@ -21,6 +21,8 @@
       <entry><observation classCode="OBS" moodCode="EVN"><code code="29308-4" codeSystem="2.16.840.1.113883.6.1" displayName="Diagnosis"/>
         <effectiveTime><low value="20180201"/></effectiveTime>
         <value xsi:type="CD" code="I10" codeSystem="2.16.840.1.113883.6.90" displayName="Essential (primary) hypertension"/></observation></entry>
+      <entry><procedure classCode="PROC" moodCode="EVN"><code code="45378" codeSystem="2.16.840.1.113883.6.12" displayName="Colonoscopy, diagnostic"/>
+        <effectiveTime value="20200615"/></procedure></entry>
       <entry><observation classCode="OBS" moodCode="EVN"><code code="4548-4" codeSystem="2.16.840.1.113883.6.1" displayName="Hemoglobin A1c"/>
         <effectiveTime value="20260310"/><value xsi:type="PQ" value="9.4" unit="%"/></observation></entry>
       <entry><observation classCode="OBS" moodCode="EVN"><code code="4548-4" codeSystem="2.16.840.1.113883.6.1" displayName="Hemoglobin A1c"/>

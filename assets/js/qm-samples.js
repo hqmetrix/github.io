@@ -27,7 +27,7 @@
     if (qrda) {
       x.push('  <component><structuredBody>');
       x.push('    <component><section><templateId root="2.16.840.1.113883.10.20.24.2.2"/><title>Measure Section</title>');
-      ['CMS122v14', 'CMS165v14'].forEach(function (m) {
+      ['CMS122v14', 'CMS165v14', 'CMS130v14'].forEach(function (m) {
         x.push('      <entry><organizer classCode="CLUSTER" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.24.3.98"/>');
         x.push('        <reference typeCode="REFR"><externalDocument classCode="DOC" moodCode="EVN"><text>' + m + '</text></externalDocument></reference></organizer></entry>');
       });
@@ -49,6 +49,10 @@
       x.push('      <entry><observation classCode="OBS" moodCode="EVN"><code code="29308-4" codeSystem="' + OID.loinc + '" displayName="Diagnosis"/>');
       x.push('        <effectiveTime><low value="' + d8(d.start) + '"/>' + (d.end ? '<high value="' + d8(d.end) + '"/>' : '') + '</effectiveTime>');
       x.push('        <value xsi:type="CD" code="' + d.code + '" codeSystem="' + OID[d.sys] + '" displayName="' + esc(d.name) + '"/></observation></entry>');
+    });
+    (p.procs || []).forEach(function (r) {
+      x.push('      <entry><procedure classCode="PROC" moodCode="EVN"><code code="' + r.code + '" codeSystem="' + OID[r.sys] + '" displayName="' + esc(r.name) + '"/>');
+      x.push('        <effectiveTime value="' + d8(r.date) + '"/></procedure></entry>');
     });
     p.labs.forEach(function (l) {
       x.push('      <entry><observation classCode="OBS" moodCode="EVN"><code code="4548-4" codeSystem="' + OID.loinc + '" displayName="Hemoglobin A1c"/>');
@@ -76,12 +80,14 @@
     ccda: { id: 'C-1001', given: 'Maria', family: 'Sample', gender: 'F', dob: '1962-04-18', qrda: false,
       enc: [{ code: VISIT.code, name: VISIT.name, date: '2026-03-10' }, { code: VISIT.code, name: VISIT.name, date: '2026-09-05' }],
       dx: [{ sys: T2.sys, code: T2.code, name: T2.name, start: '2019-06-01' }, { sys: HTN.sys, code: HTN.code, name: HTN.name, start: '2018-02-01' }],
+      procs: [{ sys: 'cpt', code: '45378', name: 'Colonoscopy, diagnostic', date: '2020-06-15' }],
       labs: [{ date: '2026-03-10', v: 9.4 }, { date: '2026-09-05', v: 8.2 }],
       bps: [{ date: '2026-03-10', sys: 148, dia: 92 }, { date: '2026-09-05', sys: 132, dia: 84 }] },
     qrda: [
       { id: 'Q-2001', given: 'Ava', family: 'Controlled', gender: 'F', dob: '1968-02-11', qrda: true,
         enc: [{ code: VISIT.code, name: VISIT.name, date: '2026-04-02' }],
         dx: [{ sys: T2.sys, code: T2.code, name: T2.name, start: '2020-01-01' }, { sys: HTN.sys, code: HTN.code, name: HTN.name, start: '2019-01-01' }],
+        procs: [{ sys: 'cpt', code: '45378', name: 'Colonoscopy, diagnostic', date: '2019-08-12' }],
         labs: [{ date: '2026-04-02', v: 7.1 }], bps: [{ date: '2026-04-02', sys: 126, dia: 78 }] },
       { id: 'Q-2002', given: 'Ben', family: 'Uncontrolled', gender: 'M', dob: '1961-09-30', qrda: true,
         enc: [{ code: VISIT.code, name: VISIT.name, date: '2026-05-14' }],
@@ -90,6 +96,7 @@
       { id: 'Q-2003', given: 'Cara', family: 'Nolab', gender: 'F', dob: '1955-07-22', qrda: true,
         enc: [{ code: VISIT.code, name: VISIT.name, date: '2026-06-20' }],
         dx: [{ sys: T2.sys, code: T2.code, name: T2.name, start: '2014-01-01' }, { sys: HTN.sys, code: HTN.code, name: HTN.name, start: '2012-01-01' }],
+        procs: [{ sys: 'cpt', code: '81528', name: 'Stool DNA with FIT', date: '2025-03-04' }],
         labs: [], bps: [{ date: '2026-06-20', sys: 146, dia: 92 }] }
     ]
   };

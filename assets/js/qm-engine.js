@@ -2,7 +2,8 @@
  * Parses C-CDA and QRDA Category I XML in the browser and calculates two measures:
  *   CMS122v14 Diabetes: Glycemic Status Assessment Greater Than 9%   (inverse measure: lower is better)
  *   CMS165v14 Controlling High Blood Pressure
- * Specs: ecqi.healthit.gov/ecqm/ec/2026/cms0122v14 and /cms0165v14 (2026 performance period).
+ *   CMS130v14 Colorectal Cancer Screening
+ * Specs: ecqi.healthit.gov/ecqm/ec/2026/cms0122v14, /cms0165v14 and /cms0130v14 (2026 performance period).
  * IMPORTANT: this is an illustration. It uses representative code lists, not the full VSAC value sets,
  * and it is not a certified eCQM engine. Nothing leaves the browser.
  */
@@ -64,12 +65,32 @@
     advancedIllness: function (s, c) {
       return s === 'icd10' && startsAny(norm(c), ['F01', 'F02', 'F03', 'G30', 'G310', 'I50', 'C77', 'C78', 'C79']);
     },
-    nursingHome: function (s, c) { return s === 'snomed' && c === '160734000'; }
+    nursingHome: function (s, c) { return s === 'snomed' && c === '160734000'; },
+    colorectalCancer: function (s, c) {
+      return (s === 'icd10' && startsAny(norm(c), ['C18', 'C19', 'C20'])) || (s === 'snomed' && has(['363406005', '93761005', '187758006', '94260004'], c));
+    },
+    colectomy: function (s, c) {
+      return (s === 'cpt' && has(['44150', '44151', '44155', '44156', '44210', '44211', '44212'], c)) || (s === 'snomed' && has(['26390003', '307666008'], c));
+    }
   };
-  var COND_SETS = ['diabetes', 'hypertension', 'hospice', 'palliative', 'esrd', 'pregnancy', 'frailty', 'advancedIllness', 'nursingHome'];
+  var COND_SETS = ['diabetes', 'hypertension', 'hospice', 'palliative', 'esrd', 'pregnancy', 'frailty', 'advancedIllness', 'nursingHome', 'colorectalCancer', 'colectomy'];
 
   var HBA1C = ['4548-4', '17856-6', '59261-8', '62388-4', '71875-9', '41995-2', '17855-8', '4549-2', '97506-0'];
   var LOINC_SYS = '8480-6', LOINC_DIA = '8462-4';
+
+  /* CMS130 screening types: lookback in years before the measurement period start (0 = measurement period only) */
+  var SCREEN_LOOKBACK = { colonoscopy: 9, fobt: 0, fitdna: 2, flexsig: 4, ctc: 4 };
+  var SCREEN_LABEL = { colonoscopy: 'Colonoscopy', fobt: 'FOBT / FIT (stool test)', fitdna: 'FIT-DNA (stool DNA with FIT)', flexsig: 'Flexible sigmoidoscopy', ctc: 'CT colonography' };
+  function screenKind(s, c) {
+    if ((s === 'cpt' && (inRange(c, 45378, 45398) || inRange(c, 44388, 44394) || c === '44401' || c === '44402' || c === '44403' || c === '44404' || c === '44405' || c === '44406' || c === '44407' || c === '44408')) || (s === 'hcpcs' && (c === 'G0105' || c === 'G0121')) ||
+        (s === 'snomed' && has(['73761001', '174173004', '1217313001', '771568007', '609197007'], c))) return 'colonoscopy';
+    if ((s === 'cpt' && (c === '82270' || c === '82274')) || (s === 'hcpcs' && c === 'G0328') ||
+        (s === 'loinc' && has(['2335-8', '27396-1', '29771-3', '57905-2', '56490-6', '56491-4', '14563-1', '14564-9', '14565-6', '12503-9', '12504-7', '27401-9', '27925-7', '27926-5', '58453-2'], c))) return 'fobt';
+    if ((s === 'cpt' && c === '81528') || (s === 'loinc' && has(['77353-1', '77354-9'], c))) return 'fitdna';
+    if ((s === 'cpt' && (inRange(c, 45330, 45335) || inRange(c, 45337, 45350))) || (s === 'snomed' && c === '44441009')) return 'flexsig';
+    if ((s === 'cpt' && has(['74261', '74262', '74263'], c)) || (s === 'snomed' && c === '418714002') || (s === 'loinc' && has(['79069-1', '60515-4'], c))) return 'ctc';
+    return '';
+  }
 
   function isQualifyingEncounter(s, c) {
     if (s !== 'cpt' && s !== 'hcpcs') return false;
@@ -201,7 +222,7 @@
     }
     var patient = {
       name: name || 'Unnamed patient', gender: gender, birthDate: dob,
-      conditions: [], encounters: [], labs: [], bps: [], notes: []
+      conditions: [], encounters: [], labs: [], bps: [], screens: [], notes: []
     };
 
     // QRDA measure references and reporting period
@@ -257,6 +278,17 @@
             rec.kind = isSys ? 'sys' : 'dia';
             var kb = 'bp|' + rec.kind + '|' + rec.date + '|' + rec.value;
             if (once(kb)) patient.bps.push(rec);
+          }
+        }
+      }
+
+      if (!negated && ln !== 'encounter') {
+        for (var sc = 0; sc < codes.length; sc++) {
+          var kind = screenKind(codes[sc].system, codes[sc].code);
+          if (kind) {
+            var ks = 'scr|' + kind + '|' + dt.start + '|' + dt.end;
+            if (once(ks)) patient.screens.push({ kind: kind, code: codes[sc].code, date: dt.start || dt.end });
+            break;
           }
         }
       }
@@ -432,19 +464,64 @@
     };
   }
 
+  function minusYears(iso, n) { var p = iso.split('-'); return (Number(p[0]) - n) + '-' + p[1] + '-' + p[2]; }
+
+  function calcCMS130(p, mp) {
+    var age = ageAt(p.birthDate, mp.end);
+    var enc = p.encounters.filter(function (e) { return e.qualifying && !e.negated && inRangeDate(e.date, mp.start, mp.end); });
+    var ipItems = [
+      { label: 'Age 46 to 75 at end of measurement period', pass: age !== null && age >= 46 && age <= 75, detail: age === null ? 'No birth date found' : 'Age ' + age + (age >= 46 && age <= 49 ? ' (stratum 1: 46 to 49)' : age >= 50 && age <= 75 ? ' (stratum 2: 50 to 75)' : '') },
+      { label: 'Qualifying visit during the measurement period', pass: enc.length > 0, detail: enc.length ? enc.map(function (e) { return e.codes[0].code + ' on ' + e.date; }).join(', ') : 'No qualifying visit found' }
+    ];
+    var ip = ipItems.every(function (i) { return i.pass; });
+    var hos = condsIn(p, 'hospice', mp.start, mp.end), pal = condsIn(p, 'palliative', mp.start, mp.end);
+    var crc = p.conditions.filter(function (c) { return (c.set === 'colorectalCancer' || c.set === 'colectomy') && (!c.start || c.start <= mp.end); });
+    var fr = condsIn(p, 'frailty', mp.start, mp.end), ai = condsIn(p, 'advancedIllness', minusYear(mp.start), mp.end);
+    var nh = p.conditions.filter(function (c) { return c.set === 'nursingHome' && (!c.start || c.start <= mp.end); });
+    var excl = [
+      { key: 'hospice', label: 'Hospice care during the measurement period', hit: hos.length > 0, detail: hos.length ? listCodes(hos) : 'None found' },
+      { key: 'crc', label: 'Colorectal cancer or total colectomy (any time up to the end of the period)', hit: crc.length > 0, detail: crc.length ? listCodes(crc) : 'None found' },
+      { key: 'palliative', label: 'Palliative care during the measurement period', hit: pal.length > 0, detail: pal.length ? listCodes(pal) : 'None found' },
+      { key: 'frail66', label: 'Age 66 or older with frailty and advanced illness', hit: age !== null && age >= 66 && fr.length > 0 && ai.length > 0, detail: age !== null && age >= 66 ? ('Frailty: ' + (fr.length ? listCodes(fr) : 'none') + '. Advanced illness (this year or prior): ' + (ai.length ? listCodes(ai) : 'none') + '. Dementia medications are not checked in this demo.') : 'Not age 66 or older' },
+      { key: 'nh', label: 'Age 66 or older living long term in a nursing home', hit: age !== null && age >= 66 && nh.length > 0, detail: age !== null && age >= 66 ? (nh.length ? listCodes(nh) : 'None found') : 'Not age 66 or older' }
+    ];
+    var excluded = ip && excl.some(function (x) { return x.hit; });
+
+    var rows = p.screens.map(function (sc) {
+      var lb = SCREEN_LOOKBACK[sc.kind];
+      var from = lb ? minusYears(mp.start, lb) : mp.start;
+      var ok = inRangeDate(sc.date, from, mp.end);
+      return { kind: sc.kind, code: sc.code, date: sc.date, from: from, ok: ok };
+    });
+    var hit = rows.filter(function (r) { return r.ok; });
+    var numer = hit.length > 0;
+    var why = numer ? 'Appropriate screening found: ' + SCREEN_LABEL[hit[0].kind] + ' on ' + hit[0].date + ' (counts back to ' + hit[0].from + ').'
+      : (rows.length ? 'Screenings were found but none falls inside its lookback window.' : 'No colorectal cancer screening found.') + ' The patient is not in the numerator.';
+    return {
+      id: 'CMS130v14', title: 'Colorectal Cancer Screening', inverse: false,
+      ipItems: ipItems, ip: ip, exclusions: excl, excluded: excluded,
+      denom: ip && !excluded, numer: ip && !excluded && numer,
+      numeratorRule: 'Any one of: colonoscopy in the period or 9 years prior; FOBT/FIT in the period; FIT-DNA in the period or 2 years prior; flexible sigmoidoscopy or CT colonography in the period or 4 years prior.',
+      numeratorDetail: why,
+      status: !ip ? 'Not in the measure population' : excluded ? 'Excluded from the denominator' : numer ? 'In numerator: screening up to date' : 'Not in numerator: screening not found',
+      tone: !ip || excluded ? 'muted' : numer ? 'ok' : 'bad',
+      evidence: { screens: rows.map(function (r) { return { date: r.date, type: SCREEN_LABEL[r.kind], code: r.code, window: r.from + ' to ' + mp.end, used: r.ok && r === hit[0], note: r.ok ? (r === hit[0] ? 'Used for the numerator' : 'Also within window') : 'Outside its lookback window' }; }) }
+    };
+  }
+
   function run(text, mp) {
     var doc = parseXml(text);
     var ex = extract(doc);
     var period = mp;
     return {
       info: ex.info, patient: ex.patient, mp: period,
-      measures: { cms122: calcCMS122(ex.patient, period), cms165: calcCMS165(ex.patient, period) }
+      measures: { cms122: calcCMS122(ex.patient, period), cms165: calcCMS165(ex.patient, period), cms130: calcCMS130(ex.patient, period) }
     };
   }
 
   function aggregate(runs) {
     var out = {};
-    ['cms122', 'cms165'].forEach(function (k) {
+    ['cms122', 'cms165', 'cms130'].forEach(function (k) {
       var a = { patients: runs.length, notIp: 0, excluded: 0, denom: 0, numer: 0, rate: null };
       runs.forEach(function (r) {
         var m = r.measures[k];

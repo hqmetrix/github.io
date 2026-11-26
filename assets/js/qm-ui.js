@@ -46,6 +46,9 @@
     if (m.evidence.bps) {
       card.appendChild(m.evidence.bps.length ? table(['Date', 'Reading', 'Value', 'Unit', 'Used', 'Note'], m.evidence.bps.map(function (b) { return { cls: b.used ? 'pass' : '', cells: [b.date || 'no date', b.kind === 'sys' ? 'Systolic' : 'Diastolic', b.value === null ? 'none' : String(b.value), b.unit || '', b.used ? 'Yes' : '', b.note] }; })) : el('p', 'qm-note', 'No blood pressure readings found in the document.'));
     }
+    if (m.evidence.screens) {
+      card.appendChild(m.evidence.screens.length ? table(['Date', 'Screening', 'Code', 'Lookback window', 'Used', 'Note'], m.evidence.screens.map(function (x) { return { cls: x.used ? 'pass' : '', cells: [x.date || 'no date', x.type, x.code, x.window, x.used ? 'Yes' : '', x.note] }; })) : el('p', 'qm-note', 'No colorectal cancer screening found in the document.'));
+    }
     var res = el('div', 'qm-result');
     add(res, el('span', '', 'In denominator: ' + mark(m.denom)), el('span', '', 'In numerator: ' + mark(m.numer)));
     card.appendChild(res);
@@ -87,6 +90,7 @@
         out.appendChild(patientBlock(r));
         out.appendChild(measureCard(r.measures.cms122));
         out.appendChild(measureCard(r.measures.cms165));
+        out.appendChild(measureCard(r.measures.cms130));
       } catch (e) { out.appendChild(errorBox(e.message)); }
       out.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -113,15 +117,16 @@
       out.appendChild(el('h3', '', 'Summary across ' + ok.length + ' patient file' + (ok.length === 1 ? '' : 's')));
       out.appendChild(table(['Measure', 'Patients', 'Not in population', 'Excluded', 'Denominator', 'Numerator', 'Rate'], [
         { cells: ['CMS122v14 Glycemic Status > 9% (lower is better)', agg.cms122.patients, agg.cms122.notIp, agg.cms122.excluded, agg.cms122.denom, agg.cms122.numer, pct(agg.cms122.rate)] },
-        { cells: ['CMS165v14 Controlling High Blood Pressure', agg.cms165.patients, agg.cms165.notIp, agg.cms165.excluded, agg.cms165.denom, agg.cms165.numer, pct(agg.cms165.rate)] }
+        { cells: ['CMS165v14 Controlling High Blood Pressure', agg.cms165.patients, agg.cms165.notIp, agg.cms165.excluded, agg.cms165.denom, agg.cms165.numer, pct(agg.cms165.rate)] },
+        { cells: ['CMS130v14 Colorectal Cancer Screening', agg.cms130.patients, agg.cms130.notIp, agg.cms130.excluded, agg.cms130.denom, agg.cms130.numer, pct(agg.cms130.rate)] }
       ]));
       out.appendChild(el('h3', '', 'By patient'));
-      out.appendChild(table(['Patient', 'CMS122v14', 'CMS165v14'], ok.map(function (r) { return { cells: [r.patient.name, r.measures.cms122.status, r.measures.cms165.status] }; })));
+      out.appendChild(table(['Patient', 'CMS122v14', 'CMS165v14', 'CMS130v14'], ok.map(function (r) { return { cells: [r.patient.name, r.measures.cms122.status, r.measures.cms165.status, r.measures.cms130.status] }; })));
     }
     bad.forEach(function (b) { out.appendChild(errorBox(b.name + ': ' + b.error)); });
     ok.forEach(function (r) {
       var d = el('details', 'qm-details'), s = el('summary', '', 'Show the calculation for ' + r.patient.name);
-      d.appendChild(s); d.appendChild(patientBlock(r)); d.appendChild(measureCard(r.measures.cms122)); d.appendChild(measureCard(r.measures.cms165));
+      d.appendChild(s); d.appendChild(patientBlock(r)); d.appendChild(measureCard(r.measures.cms122)); d.appendChild(measureCard(r.measures.cms165)); d.appendChild(measureCard(r.measures.cms130));
       out.appendChild(d);
     });
   }
